@@ -48,12 +48,12 @@ class AgentWorkJudge(gl.contract.Contract):
     def create_task(self, title: str, criteria: str) -> u256:
         task_id = self.count
         self.tasks[task_id] = Task(
-            title=title[:200],
-            criteria=criteria[:1000],
-            evidence_url="",
-            status="OPEN",
-            verdict="",
-            reason="",
+            title[:200],
+            criteria[:1000],
+            "",
+            "OPEN",
+            "",
+            "",
         )
         self.count = task_id + u256(1)
         return task_id
