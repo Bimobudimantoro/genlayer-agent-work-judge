@@ -1,4 +1,4 @@
-# v0.5.0 (v2, 18 Dec 2026: domain-specific checks + transition guards)
+# v0.6.0 (v3, 27 Dec 2026: full checklist storage, no silent clipping)
 # { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
 
 import json
@@ -77,7 +77,7 @@ class Task:
 
 class AgentWorkJudge(gl.contract.Contract):
     """
-    Adjudication primitive for the agentic economy, v2.
+    Adjudication primitive for the agentic economy, v3.
 
     A requester opens a task in one domain (code, contract, research,
     content, data) with a structured checklist of acceptance items. A
@@ -118,6 +118,8 @@ class AgentWorkJudge(gl.contract.Contract):
             )
         if len(title.strip()) < 8:
             raise Exception("title too short")
+        if len(title.strip()) > 200:
+            raise Exception("title must be at most 200 characters")
         items = [part.strip() for part in checklist.split(";")]
         items = [item for item in items if item]
         if len(items) < 2 or len(items) > 8:
@@ -127,9 +129,15 @@ class AgentWorkJudge(gl.contract.Contract):
                 raise Exception("each checklist item must be 10 to 200 characters")
         task_id = self.count
         self.tasks[task_id] = Task(
-            title.strip()[:200],
+            title.strip(),
             domain,
-            "; ".join(items)[:1600],
+            # Store the FULL joined checklist. Items were validated
+            # individually above (2-8 items, 10-200 chars each), so the
+            # joined text is bounded by construction at 1614 chars
+            # (8x200 + 7 separators). Never clip it: clipping discarded
+            # the suffix of the last item and let validators approve a
+            # shortened checklist (steward finding, v2).
+            "; ".join(items),
             str(gl.message.sender_address),
             "",
             "",
@@ -264,7 +272,11 @@ Include exactly one entry per checklist item, in order.
 
         task.verdict = verdict
         task.reason = summary
-        task.checks_result = json.dumps(results)[:3000]
+        # Store the full per-check JSON. It is bounded by construction
+        # (at most 8 entries, each check at most 200 chars, note at most
+        # 120). Never clip it: clipping cut the JSON mid-string and
+        # could hide the last item's result.
+        task.checks_result = json.dumps(results)
         task.checks_passed = u256(passed)
         task.checks_total = u256(total)
         task.status = "JUDGED"

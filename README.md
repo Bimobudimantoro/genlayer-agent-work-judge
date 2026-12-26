@@ -6,10 +6,10 @@ agentic economy. GenLayer contracts do not just run deterministic code, they
 reach consensus on judgment. Validators read public evidence, apply written
 criteria with their LLMs, and commit one shared verdict on-chain.
 
-Version history, including the v1 rejection and the v2 fix, is in
+Version history, including the v1 and v2 rejections and the v3 fix, is in
 [CHANGELOG.md](CHANGELOG.md).
 
-## How it works (v2)
+## How it works (v3)
 
 1. `create_task(title, domain, checklist)` opens a task. The domain is one
    of `code`, `contract`, `research`, `content`, or `data`, and the
@@ -54,13 +54,49 @@ contested.
 ## Contract
 
 - File: `agent_work_judge.py`
-- GenVM: v0.5.0 code, runner `py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0`
+- GenVM: v0.6.0 code, runner `py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0`
 - Constructor: no arguments
 - Write: `create_task`, `submit_evidence`, `judge`, `cancel_task`
 - View: `get_task`, `total_tasks`
-- v2 deployed on GenLayer Studio (studionet 61999):
-  `0x45b75Ef39BC038C24E1a7E32F260B3B97de11AE0`
-  (deploy tx `0x26c4e77f650f557fdff5e4d097ebf8441a727f39054f3e9a09bb3a54529269e9`)
+- v3 deployed on GenLayer Studio (studionet 61999):
+  `0x516bCC1b612a6644c228925D986Df6668Ed32065`
+  (deploy tx `0x2e593cace9f30883a528c7dd685dfdb49c4f2bbd4bac3abbf9d69a2c05f8e283`)
+- v2 was `0x45b75Ef39BC038C24E1a7E32F260B3B97de11AE0` (rejected, see
+  CHANGELOG v3)
+
+## Live test evidence (v3, 27 Dec 2026)
+
+State was read back with `get_task` after every transaction. Contract
+`0x516bCC1b612a6644c228925D986Df6668Ed32065`, total tasks 3.
+
+- Steward scenario, task 0 (`code` domain): eight checklist items of
+  exactly 200 characters each, joined checklist 1,614 characters. Item 8
+  requires the exact phrase `ZEBRA-QUANTUM-HARBOR-7741` in its final
+  suffix, the part v2 storage clipping discarded. Stored checklist read
+  back at full 1,614 characters with item 8 intact, `checks_total` 8.
+- Guards reverted without changing state: `judge` while `OPEN`, and a
+  second evidence submission after `SUBMITTED`.
+- A separate worker submitted the public README as evidence. Judging
+  stored `JUDGED / NEEDS_REVIEW`, 6 of 8 checks passed. Item 8 failed
+  with the note that the required phrase does not appear in the page, so
+  the full checklist was scored and no false `APPROVED` was possible.
+  Stored `checks_result` is valid JSON, 2,860 characters, 8 entries,
+  item 8 result present. Judge tx (rerun, first judge tx decided without
+  applying state, readback caught it):
+  `0xee6f75f6646ea72a48d8315cdff386afc8e5a1243e6961e939b449390192c2f7`.
+- Regression, task 2 (`content` domain, 2 items about the README
+  itself): `JUDGED / APPROVED`, 2 of 2 checks passed.
+- Task 1 (`code` domain) judged `REJECTED`, 1 of 2: the raw README does
+  not show a repository listing, which the validators correctly failed.
+
+No silent clipping remains where it can change a verdict: the full
+joined checklist is stored (bounded by construction at 1,614 chars),
+titles over 200 characters are rejected at creation instead of clipped,
+and the full per-check JSON is stored. Disclosed prompt bounds that
+cannot create a false approval: evidence page text is read up to 6,000
+characters (a requirement met only past that point fails safe), and
+validator notes and summary are capped at 120 and 200 characters as
+instructed in the prompt.
 
 ## Live test evidence (v2, 18 Dec 2026)
 
