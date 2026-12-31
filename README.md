@@ -6,10 +6,10 @@ agentic economy. GenLayer contracts do not just run deterministic code, they
 reach consensus on judgment. Validators read public evidence, apply written
 criteria with their LLMs, and commit one shared verdict on-chain.
 
-Version history, including the v1 and v2 rejections and the v3 fix, is in
+Version history, including the v1, v2 and v3 rejections and the v4 fix, is in
 [CHANGELOG.md](CHANGELOG.md).
 
-## How it works (v3)
+## How it works (v4)
 
 1. `create_task(title, domain, checklist)` opens a task. The domain is one
    of `code`, `contract`, `research`, `content`, or `data`, and the
@@ -24,7 +24,7 @@ Version history, including the v1 and v2 rejections and the v3 fix, is in
    sources, contract tasks must show deployment and a real transaction),
    and score every checklist item pass or fail with a grounded note under
    `gl.eq_principle.prompt_comparative`. The equivalence principle requires
-   the same per-item pass pattern, not just the same label.
+   the same per-item pass pattern, not just the same label. Every pass value must be a JSON boolean: the strings "true" and "false" are invalid, never coerced (bool("false") is True in Python), and an output using them is not equivalent to a boolean output and must never approve. Only validated booleans are tallied.
 4. The verdict is derived deterministically from the per-check results and
    stored with them: `APPROVED` when every item passes, `REJECTED` when at
    least half fail, `NEEDS_REVIEW` otherwise. It is never a free-form model

@@ -1,4 +1,4 @@
-# v0.6.0 (v3, 27 Dec 2026: full checklist storage, no silent clipping)
+# v0.7.0 (v4, 31 Dec 2026: strict JSON boolean validation, no coercion)
 # { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
 
 import json
@@ -6,6 +6,15 @@ from dataclasses import dataclass
 
 import genlayer as gl
 from genlayer.types import *
+
+
+def strict_bool(value) -> bool:
+    """Only a real JSON boolean counts. The strings "true"/"false",
+    numbers, null, or a missing field are invalid and count as False,
+    never coerced: bool("false") is True in Python, which once let a
+    string-typed validator output approve a failing task (steward
+    finding, Agent Work Judge v3)."""
+    return value if type(value) is bool else False
 
 
 def domain_checks(domain: str) -> str:
@@ -214,7 +223,7 @@ unreachable, or too thin to verify an item, that item fails.
 
 Reply ONLY with valid JSON, no markdown, in this exact shape:
 {{"checks": [{{"item": 1, "pass": true, "note": "short grounded note, max 120 characters"}}], "summary": "one sentence, max 200 characters"}}
-Include exactly one entry per checklist item, in order.
+Include exactly one entry per checklist item, in order. The pass value must be a JSON boolean true or false, never the string "true" or "false".
 """
             return gl.nondet.exec_prompt(prompt)
 
@@ -222,7 +231,10 @@ Include exactly one entry per checklist item, in order.
             evaluate,
             "Both outputs must give the same pass or fail result for every "
             "checklist item, in the same order. Notes and summary wording "
-            "may differ, but the per-item pass pattern must match exactly.",
+            "may differ, but the per-item pass pattern must match exactly. Every check value must be a JSON boolean true "
+            "or false; the strings 'true' and 'false' are not booleans, "
+            "an output using them is invalid and is NOT equivalent to a "
+            "boolean output, and an invalid pattern must never approve.",
         )
 
         results = []
@@ -239,7 +251,7 @@ Include exactly one entry per checklist item, in order.
                             {
                                 "item": index + 1,
                                 "check": items[index],
-                                "pass": bool(entry.get("pass", False)),
+                                "pass": strict_bool(entry.get("pass", False)),
                                 "note": str(entry.get("note", "")).strip()[:120],
                             }
                         )

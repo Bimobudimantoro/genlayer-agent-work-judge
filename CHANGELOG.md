@@ -1,5 +1,58 @@
 # Changelog
 
+## v4, 31 Dec 2026 (contract code v0.7.0)
+
+Correct-and-retry after the v3 Builder rejection. Steward reason, in
+substance: on a submitted two-item task, one validator output used
+[false, false] and the other ["false", "false"] in the pass fields. Both
+express two failures under the comparison rule, but the Boolean output
+finalized REJECTED at 0/2 and the string output finalized APPROVED at
+2/2. Require JSON Booleans in every pass field before comparison, then
+tally the validated values without coercion.
+
+Root cause: `bool(entry.get("pass", False))`, and `bool("false")` is True
+in Python.
+
+What changed:
+
+- `strict_bool()` validates every pass field: only a real JSON boolean
+  counts. Strings ("true"/"false"), numbers, null, or a missing field
+  count as failed, never coerced to a pass. The tally counts validated
+  booleans only.
+- The equivalence principle now states every check value must be a JSON
+  boolean true or false, the strings 'true' and 'false' are not
+  booleans, an output using them is invalid and NOT equivalent to a
+  boolean output, and an invalid pattern must never approve. The judge
+  prompt says the same.
+- The v3 boundary fix is untouched: eight 200-character items still store
+  the full joined checklist at exactly 1,614 characters.
+- Parser unit test before deploy: [false,false] and ["false","false"]
+  both tally 0 (REJECTED), [true,true] tallies 2 (APPROVED),
+  ["true","true"] tallies 0 (REJECTED).
+
+Deployment and live test (GenLayer Studio, studionet 61999), state read
+back after every transaction:
+
+- Contract: `0x9D67f86F2F07dC80B62F40E58bcd82FD071471da`
+- Deploy tx: `0xbb9fa22ac5c3465cb06cfbe3e721e9e53805b2632db205c483c9b541215e990e`
+- Task 3, the steward scenario shape, two checklist items requiring exact
+  phrases absent from the evidence: JUDGED REJECTED, 0/2. Judge tx
+  `0xe2f443514f854517b8c607d72333b19adc51bcef8c47f80f46d67734534ebe19`.
+- Task 0, one phrase present and one absent: JUDGED REJECTED, 1/2.
+  Judge tx `0x67cdd4ccb2e850b3d89a306fd8f5788102c9b97324b8ff0f63329138bd63319f`.
+- Task 1, APPROVED regression against this README: JUDGED APPROVED, 2/2.
+  Judge tx `0xe5b012fde03e25419ba8bd03ea7aece398e8ceeeb9c36767d95a9ca2d59fbaaa`.
+- Task 2, boundary regression, eight 200-character items: stored
+  checklist read back at exactly 1,614 characters, JUDGED NEEDS_REVIEW
+  7/8 with the decisive suffix item failing. Judge tx
+  `0x1a5e6ae3e1d9d561ea28cfd0efa31f9057384d02aa23e9ec35527bbee61777ec`.
+
+Honest limit: validators cannot be forced to emit string-typed pass
+fields on demand, so the string-output half of the steward scenario is
+proven by the parser unit test and the equivalence text, while the live
+test proves the failing two-item task finalizes REJECTED 0/2 on the new
+contract.
+
 ## v3, 27 Dec 2026 (contract code v0.6.0)
 
 Correct-and-retry after the v2 Builder rejection. Steward reason, verbatim:
